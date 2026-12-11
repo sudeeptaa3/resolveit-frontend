@@ -7,6 +7,7 @@ import Register from "./pages/Register";
 import FileComplaint from "./pages/FileComplaint";
 import TrackComplaint from "./pages/TrackComplaint";
 import Dashboard from "./pages/Dashboard";
+import Analytics from "./pages/Analytics";
 
 export default function App() {
   return (
@@ -30,6 +31,14 @@ export default function App() {
           element={
             <ProtectedRoute roles={["officer", "admin"]}>
               <Dashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/analytics"
+          element={
+            <ProtectedRoute roles={["admin"]}>
+              <Analytics />
             </ProtectedRoute>
           }
         />

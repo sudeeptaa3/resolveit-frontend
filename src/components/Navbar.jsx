@@ -21,8 +21,8 @@ export default function Navbar() {
           <Link to="/file" className="hover:text-blue-600">File Complaint</Link>
           <Link to="/track" className="hover:text-blue-600">Track</Link>
 
-          {user && user.role !== "citizen" && (
-            <Link to="/dashboard" className="hover:text-blue-600">Dashboard</Link>
+                    {user && user.role === "admin" && (
+            <Link to="/analytics" className="hover:text-blue-600">Analytics</Link>
           )}
 
           {user ? (
