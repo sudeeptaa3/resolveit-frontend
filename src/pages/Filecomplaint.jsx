@@ -73,13 +73,11 @@ export default function FileComplaint() {
   };
 
   const submit = () => {
-    // Fake ID for now. Later this will be a POST request to Spring Boot.
     const id = "RI-" + Math.floor(1000 + Math.random() * 9000);
     console.log("Complaint submitted:", { id, ...form });
     setSubmittedId(id);
   };
 
-  // Success screen
   if (submittedId) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center">
@@ -105,7 +103,6 @@ export default function FileComplaint() {
       <div className="bg-white rounded-xl shadow-sm p-6">
         <StepIndicator current={step} />
 
-        {/* STEP 1: Details */}
         {step === 1 && (
           <div className="space-y-4">
             <div>
@@ -143,7 +140,6 @@ export default function FileComplaint() {
           </div>
         )}
 
-        {/* STEP 2: Location & Photo */}
         {step === 2 && (
           <div className="space-y-4">
             <div>
@@ -185,7 +181,6 @@ export default function FileComplaint() {
           </div>
         )}
 
-        {/* STEP 3: Review */}
         {step === 3 && (
           <div className="space-y-3 text-slate-700">
             <h2 className="text-lg font-semibold text-slate-800">Review your complaint</h2>
@@ -202,7 +197,6 @@ export default function FileComplaint() {
 
         {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
 
-        {/* Buttons */}
         <div className="mt-8 flex justify-between">
           {step > 1 ? (
             <button onClick={back} className="px-5 py-2 rounded-lg border border-slate-300 hover:bg-slate-50">
