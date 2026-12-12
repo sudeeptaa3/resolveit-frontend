@@ -12,6 +12,7 @@ import MyComplaints from "./pages/MyComplaints";
 import Hotspots from "./pages/Hotspots";
 import Escalations from "./pages/Escalations";
 import QrGenerator from "./pages/QrGenerator";
+import NotFound from "./pages/NotFound";
 
 export default function App() {
   return (
@@ -78,6 +79,7 @@ export default function App() {
             </ProtectedRoute>
           }
         />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </div>
   );

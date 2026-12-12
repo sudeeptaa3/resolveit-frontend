@@ -13,45 +13,47 @@ import {
   Tooltip,
   Legend,
 } from "recharts";
-import { mockComplaints, STAGES } from "../data/mockComplaints";
-import { extraComplaints } from "../data/extraData";
+import { STAGES } from "../data/mockComplaints";
 import { departmentStats, weeklyTrend } from "../data/analyticsData";
+import { useComplaints } from "../store/ComplaintContext";
 
 const COLORS = ["#94a3b8", "#a855f7", "#3b82f6", "#f97316", "#22c55e"];
-
-const allComplaints = [...Object.values(mockComplaints), ...extraComplaints];
-
-const statusData = STAGES.map((name, i) => ({
-  name,
-  value: allComplaints.filter((c) => c.stage === i).length,
-})).filter((d) => d.value > 0);
-
-const categoryCounts = {};
-allComplaints.forEach((c) => {
-  categoryCounts[c.category] = (categoryCounts[c.category] || 0) + 1;
-});
-const categoryData = Object.entries(categoryCounts).map(([name, count]) => ({ name, count }));
-
-// Simple score out of 100: fast, few reopens, happy citizens
-const ranked = departmentStats
-  .map((d) => {
-    const speed = Math.max(0, 100 - d.avgHours * 1.5);
-    const quality = 100 - d.reopenRate * 3;
-    const happy = (d.satisfaction / 5) * 100;
-    return { ...d, score: Math.round(speed * 0.35 + quality * 0.3 + happy * 0.35) };
-  })
-  .sort((a, b) => b.score - a.score);
 
 const scoreColor = (s) =>
   s >= 75 ? "bg-green-100 text-green-700" : s >= 55 ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-700";
 
 export default function Analytics() {
-  const overdueCount = allComplaints.filter(
+  const { complaints } = useComplaints();
+
+  const statusData = STAGES.map((name, i) => ({
+    name,
+    value: complaints.filter((c) => c.stage === i).length,
+  })).filter((d) => d.value > 0);
+
+  const categoryCounts = {};
+  complaints.forEach((c) => {
+    categoryCounts[c.category] = (categoryCounts[c.category] || 0) + 1;
+  });
+  const categoryData = Object.entries(categoryCounts).map(([name, count]) => ({ name, count }));
+
+  const overdueCount = complaints.filter(
     (c) => c.stage < 3 && new Date(c.dueAt).getTime() < Date.now()
   ).length;
 
+  const ranked = departmentStats
+    .map((d) => {
+      const speed = Math.max(0, 100 - d.avgHours * 1.5);
+      const quality = 100 - d.reopenRate * 3;
+      const happy = (d.satisfaction / 5) * 100;
+      const openNow = complaints.filter(
+        (c) => c.department === `${d.name} Department` && c.stage < 4
+      ).length;
+      return { ...d, openNow, score: Math.round(speed * 0.35 + quality * 0.3 + happy * 0.35) };
+    })
+    .sort((a, b) => b.score - a.score);
+
   const totals = [
-    { label: "Total complaints", value: allComplaints.length, color: "text-slate-800" },
+    { label: "Total complaints", value: complaints.length, color: "text-slate-800" },
     { label: "Overdue now", value: overdueCount, color: "text-red-600" },
     {
       label: "Avg resolution",
@@ -79,7 +81,6 @@ export default function Analytics() {
         ))}
       </div>
 
-      {/* Scorecards */}
       <h2 className="mt-10 text-xl font-semibold text-slate-800">Department scorecards</h2>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         {ranked.map((d, i) => (
@@ -97,12 +98,14 @@ export default function Analytics() {
               <p>Reopen rate: <span className="font-medium">{d.reopenRate}%</span></p>
               <p>Satisfaction: <span className="font-medium">{d.satisfaction} / 5</span></p>
               <p>Resolved: <span className="font-medium">{d.resolved} of {d.total}</span></p>
+              <p className="col-span-2">
+                Open right now: <span className="font-medium text-blue-600">{d.openNow}</span>
+              </p>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Charts */}
       <div className="mt-10 grid gap-6 md:grid-cols-2">
         <div className="bg-white rounded-xl shadow-sm p-5">
           <h3 className="font-semibold text-slate-800 mb-2">Complaints by status</h3>
@@ -138,7 +141,7 @@ export default function Analytics() {
       </div>
 
       <div className="mt-6 bg-white rounded-xl shadow-sm p-5">
-        <h3 className="font-semibold text-slate-800 mb-2">This week: filed vs resolved</h3>
+        <h3 className="font-semibold text-slate-800 mb-2">This week: filed vs resolved (sample data)</h3>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={weeklyTrend}>

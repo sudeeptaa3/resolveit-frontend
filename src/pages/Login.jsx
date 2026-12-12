@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 
 const inputClass =
@@ -8,6 +8,8 @@ const inputClass =
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -19,7 +21,11 @@ export default function Login() {
       setError(result.error);
       return;
     }
-    navigate(result.user.role === "citizen" ? "/" : "/dashboard");
+    if (from) {
+      navigate(from, { replace: true });
+    } else {
+      navigate(result.user.role === "citizen" ? "/" : "/dashboard");
+    }
   };
 
   return (
@@ -67,7 +73,8 @@ export default function Login() {
         <div className="mt-6 bg-slate-50 rounded-lg p-3 text-xs text-slate-600">
           <p className="font-medium text-slate-700">Demo accounts (password: 1234)</p>
           <p>citizen@demo.com</p>
-          <p>officer@demo.com</p>
+          <p>officer@demo.com (Electricity), meena@demo.com (Sanitation)</p>
+          <p>water@demo.com (Water), roads@demo.com (Roads)</p>
           <p>admin@demo.com</p>
         </div>
       </div>
