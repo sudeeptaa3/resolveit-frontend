@@ -4,6 +4,7 @@ import StatusTimeline from "../components/StatusTimeline";
 import SlaCountdown from "../components/SlaCountdown";
 import { STAGES } from "../data/mockComplaints";
 import { useComplaints } from "../store/ComplaintContext";
+import { useAuth } from "../auth/AuthContext";
 
 const priorityColor = {
   High: "bg-red-100 text-red-700",
@@ -13,11 +14,18 @@ const priorityColor = {
 
 export default function TrackComplaint() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const id = (searchParams.get("id") || "").toUpperCase();
-  const [input, setInput] = useState(id);
-  const { getComplaint, updateComplaint } = useComplaints();
+  const query = (searchParams.get("id") || "").trim().toUpperCase();
+  const [input, setInput] = useState(query);
+  const { user } = useAuth();
+  const { getComplaint, getByToken, updateComplaint } = useComplaints();
 
-  const complaint = getComplaint(id);
+  const isToken = query.startsWith("TK-");
+  const found = isToken ? getByToken(query) : getComplaint(query);
+
+  // Anonymous complaints can be opened by ID only by staff. Everyone else needs the token.
+  const isStaff = user && user.role !== "citizen";
+  const locked = found && found.anonymous && !isToken && !isStaff;
+  const complaint = locked ? null : found;
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -25,11 +33,15 @@ export default function TrackComplaint() {
   };
 
   const confirmFixed = () =>
-    updateComplaint(id, { stage: 4 }, { stage: 4, note: "Citizen confirmed the fix" });
+    updateComplaint(
+      complaint.id,
+      { stage: 4 },
+      { stage: 4, note: "Citizen confirmed the fix" }
+    );
 
   const reopen = () =>
     updateComplaint(
-      id,
+      complaint.id,
       {
         stage: 2,
         reopened: complaint.reopened + 1,
@@ -46,7 +58,7 @@ export default function TrackComplaint() {
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Enter complaint ID, e.g. RI-1024"
+          placeholder="Complaint ID (RI-1024) or secret code (TK-ABC123)"
           className="flex-1 border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
         <button className="bg-blue-600 text-white px-5 py-2 rounded-lg hover:bg-blue-700">
@@ -54,16 +66,25 @@ export default function TrackComplaint() {
         </button>
       </form>
 
-      {!id && (
+      {!query && (
         <p className="mt-6 text-slate-500">
-          Enter a complaint ID above. Demo IDs: RI-1024, RI-1025, RI-1026.
+          Enter a complaint ID or an anonymous secret code above. Demo IDs: RI-1024, RI-1025, RI-1026.
         </p>
       )}
 
-      {id && !complaint && (
+      {query && !found && (
         <div className="mt-6 bg-white rounded-xl shadow-sm p-6">
-          <p className="font-semibold text-slate-800">No complaint found for "{id}"</p>
-          <p className="mt-1 text-sm text-slate-500">Check the ID and try again.</p>
+          <p className="font-semibold text-slate-800">No complaint found for "{query}"</p>
+          <p className="mt-1 text-sm text-slate-500">Check the code and try again.</p>
+        </div>
+      )}
+
+      {locked && (
+        <div className="mt-6 bg-white rounded-xl shadow-sm p-6">
+          <p className="font-semibold text-slate-800">🔒 This complaint is private</p>
+          <p className="mt-1 text-sm text-slate-500">
+            It was filed anonymously. Enter the secret code you received (it starts with TK-) to see it.
+          </p>
         </div>
       )}
 
@@ -71,7 +92,10 @@ export default function TrackComplaint() {
         <div className="mt-6 bg-white rounded-xl shadow-sm p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-sm text-slate-500">{complaint.id}</p>
+              <p className="text-sm text-slate-500">
+                {complaint.id}
+                {complaint.anonymous && " · Anonymous"}
+              </p>
               <h2 className="text-xl font-semibold text-slate-800">{complaint.title}</h2>
             </div>
             <span className={`px-3 py-1 rounded-full text-sm font-medium ${priorityColor[complaint.priority]}`}>

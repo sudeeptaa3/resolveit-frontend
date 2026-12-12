@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import StepIndicator from "../components/StepIndicator";
 import { useAuth } from "../auth/AuthContext";
 import { useComplaints } from "../store/ComplaintContext";
@@ -19,16 +19,24 @@ const inputClass =
 export default function FileComplaint() {
   const { user } = useAuth();
   const { complaints, addComplaint, findSimilar, supportComplaint } = useComplaints();
+  const [searchParams] = useSearchParams();
+
+  // Pre-filled when the citizen arrives by scanning a QR code
+  const qrLocation = searchParams.get("location") || "";
+  const qrCategory = categories.includes(searchParams.get("category"))
+    ? searchParams.get("category")
+    : "";
+
   const [step, setStep] = useState(1);
   const [error, setError] = useState("");
-  const [submittedId, setSubmittedId] = useState(null);
+  const [submitted, setSubmitted] = useState(null);
   const [supported, setSupported] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
   const [form, setForm] = useState({
     title: "",
-    category: "",
+    category: qrCategory,
     description: "",
-    location: "",
+    location: qrLocation,
     latitude: "",
     longitude: "",
     photo: null,
@@ -79,7 +87,7 @@ export default function FileComplaint() {
 
   const submit = () => {
     const created = addComplaint(form, user);
-    setSubmittedId(created.id);
+    setSubmitted(created);
   };
 
   const handleMeToo = (id) => {
@@ -92,14 +100,12 @@ export default function FileComplaint() {
     setSupported({ id, reports: result.reports, priority: result.priority });
   };
 
-  // Runs only on the review step
   const similar = step === 3 ? findSimilar(form) : [];
   const openInCategory =
     step === 3
       ? complaints.filter((c) => c.stage < 4 && c.category === form.category).length
       : 0;
 
-  // "Me too" success screen
   if (supported) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center">
@@ -120,16 +126,34 @@ export default function FileComplaint() {
     );
   }
 
-  if (submittedId) {
+  if (submitted) {
+    const code = submitted.anonymous ? submitted.token : submitted.id;
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center">
         <div className="bg-white rounded-xl shadow-sm p-8">
           <div className="text-5xl">✅</div>
           <h1 className="mt-4 text-2xl font-bold text-slate-800">Complaint submitted</h1>
-          <p className="mt-2 text-slate-600">Save your complaint ID to track progress:</p>
-          <p className="mt-4 text-3xl font-bold text-blue-600">{submittedId}</p>
+
+          {submitted.anonymous ? (
+            <>
+              <p className="mt-2 text-slate-600">
+                Your complaint is anonymous. Use this secret tracking code to follow it:
+              </p>
+              <p className="mt-4 text-3xl font-bold text-blue-600">{submitted.token}</p>
+              <p className="mt-3 text-sm text-red-600">
+                Write this down now. It is shown only once and cannot be recovered.
+              </p>
+              <p className="mt-1 text-xs text-slate-500">Reference ID: {submitted.id}</p>
+            </>
+          ) : (
+            <>
+              <p className="mt-2 text-slate-600">Save your complaint ID to track progress:</p>
+              <p className="mt-4 text-3xl font-bold text-blue-600">{submitted.id}</p>
+            </>
+          )}
+
           <Link
-            to={`/track?id=${submittedId}`}
+            to={`/track?id=${code}`}
             className="inline-block mt-6 bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700"
           >
             Track this complaint
@@ -141,7 +165,12 @@ export default function FileComplaint() {
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-10">
-      <h1 className="text-3xl font-bold text-slate-800 mb-6">File a Complaint</h1>
+      <h1 className="text-3xl font-bold text-slate-800 mb-2">File a Complaint</h1>
+      {qrLocation && (
+        <p className="mb-4 text-sm text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2">
+          📍 Location filled in from the QR code: {qrLocation}
+        </p>
+      )}
       <div className="bg-white rounded-xl shadow-sm p-6">
         <StepIndicator current={step} />
 
@@ -212,20 +241,27 @@ export default function FileComplaint() {
                 <img src={photoPreview} alt="Preview" className="mt-3 h-40 rounded-lg object-cover" />
               )}
             </div>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={form.anonymous}
-                onChange={(e) => update("anonymous", e.target.checked)}
-              />
-              Submit anonymously
-            </label>
+            <div>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={form.anonymous}
+                  onChange={(e) => update("anonymous", e.target.checked)}
+                />
+                Submit anonymously
+              </label>
+              {form.anonymous && (
+                <p className="mt-1 text-xs text-slate-500">
+                  Your name will not be linked to this complaint. You will get a secret code to
+                  follow its progress.
+                </p>
+              )}
+            </div>
           </div>
         )}
 
         {step === 3 && (
           <div className="space-y-4">
-            {/* Duplicate check result */}
             {similar.length > 0 ? (
               <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
                 <p className="font-semibold text-slate-800">Is it one of these?</p>
@@ -260,12 +296,6 @@ export default function FileComplaint() {
                 {openInCategory === 1 ? "" : "s"} in "{form.category}".
               </div>
             )}
-
-            {/* Temporary debug line: delete once everything works */}
-            <p className="text-xs text-red-500">
-              DEBUG: category="{form.category}" location="{form.location}" lat="{form.latitude}"
-              matches={similar.length} totalComplaints={complaints.length}
-            </p>
 
             <div className="space-y-3 text-slate-700">
               <h2 className="text-lg font-semibold text-slate-800">Review your complaint</h2>

@@ -11,6 +11,7 @@ import Analytics from "./pages/Analytics";
 import MyComplaints from "./pages/MyComplaints";
 import Hotspots from "./pages/Hotspots";
 import Escalations from "./pages/Escalations";
+import QrGenerator from "./pages/QrGenerator";
 
 export default function App() {
   return (
@@ -66,6 +67,14 @@ export default function App() {
           element={
             <ProtectedRoute roles={["admin"]}>
               <Escalations />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/qr"
+          element={
+            <ProtectedRoute roles={["admin"]}>
+              <QrGenerator />
             </ProtectedRoute>
           }
         />

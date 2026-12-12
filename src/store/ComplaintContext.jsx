@@ -32,7 +32,6 @@ const load = () => {
   }
 };
 
-// distance in km between two [lat, lng] points
 const distanceKm = (a, b) => {
   const rad = (d) => (d * Math.PI) / 180;
   const dLat = rad(b[0] - a[0]);
@@ -43,12 +42,20 @@ const distanceKm = (a, b) => {
   return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
 };
 
-const STOP_WORDS = ["street", "road", "main", "near", "colony", "opposite", "behind"];
+const STOP_WORDS = ["street", "road", "main", "near", "colony", "opposite", "behind", "not", "working"];
 const words = (text) =>
   (text || "")
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((w) => w.length >= 4 && !STOP_WORDS.includes(w));
+
+// Secret code for anonymous complaints (no confusing characters like 0/O or 1/I)
+const makeToken = () => {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return "TK-" + out;
+};
 
 export function ComplaintProvider({ children }) {
   const [complaints, setComplaints] = useState(load);
@@ -62,24 +69,31 @@ export function ComplaintProvider({ children }) {
   }, [complaints]);
 
   const getComplaint = (id) => complaints.find((c) => c.id === id);
+  const getByToken = (token) => complaints.find((c) => c.token && c.token === token);
 
-  // Open complaints in the same category that are close by (500 m) or share location words
   const findSimilar = (form) => {
     if (!form.category) return [];
     const lat = parseFloat(form.latitude);
     const lng = parseFloat(form.longitude);
     const hasGps = !Number.isNaN(lat) && !Number.isNaN(lng);
-    const formWords = words(form.location);
+    const locWords = words(form.location);
+    const titleWords = words(form.title);
 
-    return complaints
-      .filter((c) => c.stage < 4 && c.category === form.category)
-      .filter((c) => {
-        const pos = coordsFor(c);
-        if (hasGps && pos && distanceKm([lat, lng], pos) <= 0.5) return true;
-        const shared = words(c.location).filter((w) => formWords.includes(w));
-        return shared.length > 0;
-      })
-      .slice(0, 3);
+    const sameCategory = complaints.filter(
+      (c) => c.stage < 4 && c.category === form.category
+    );
+
+    const strong = sameCategory.filter((c) => {
+      const pos = coordsFor(c);
+      if (hasGps && pos && distanceKm([lat, lng], pos) <= 0.5) return true;
+      const cLoc = words(c.location);
+      if (cLoc.some((w) => locWords.includes(w))) return true;
+      const cTitle = words(c.title);
+      return cTitle.some((w) => titleWords.includes(w));
+    });
+
+    if (strong.length > 0) return strong.slice(0, 3);
+    return sameCategory.slice(0, 3);
   };
 
   const addComplaint = (data, user) => {
@@ -95,10 +109,12 @@ export function ComplaintProvider({ children }) {
       latitude: data.latitude,
       longitude: data.longitude,
       anonymous: data.anonymous,
+      token: data.anonymous ? makeToken() : null,
       hasPhoto: !!data.photo,
       department: departmentFor[data.category] || "General Department",
       officer: "Unassigned",
-      ownerEmail: user ? user.email : null,
+      // anonymous complaints are not linked to an account
+      ownerEmail: user && !data.anonymous ? user.email : null,
       supporters: [],
       stage: 0,
       reopened: 0,
@@ -110,7 +126,6 @@ export function ComplaintProvider({ children }) {
     return created;
   };
 
-  // "Me too": adds one more report to an existing complaint
   const supportComplaint = (id, user) => {
     const target = complaints.find((c) => c.id === id);
     if (!target) return { ok: false, error: "Complaint not found." };
@@ -167,7 +182,15 @@ export function ComplaintProvider({ children }) {
 
   return (
     <ComplaintContext.Provider
-      value={{ complaints, getComplaint, addComplaint, updateComplaint, findSimilar, supportComplaint }}
+      value={{
+        complaints,
+        getComplaint,
+        getByToken,
+        addComplaint,
+        updateComplaint,
+        findSimilar,
+        supportComplaint,
+      }}
     >
       {children}
     </ComplaintContext.Provider>

@@ -11,7 +11,7 @@ export default function Navbar() {
   };
 
   return (
-    <nav className="bg-white shadow-sm">
+    <nav className="bg-white shadow-sm print:hidden">
       <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
         <Link to="/" className="text-2xl font-bold text-blue-600">
           Resolve It
@@ -38,6 +38,7 @@ export default function Navbar() {
             <>
               <Link to="/escalations" className="hover:text-blue-600">Escalations</Link>
               <Link to="/analytics" className="hover:text-blue-600">Analytics</Link>
+              <Link to="/qr" className="hover:text-blue-600">QR Codes</Link>
             </>
           )}
 
