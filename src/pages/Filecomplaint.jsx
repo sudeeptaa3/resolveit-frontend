@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import StepIndicator from "../components/StepIndicator";
+import { useAuth } from "../auth/AuthContext";
+import { useComplaints } from "../store/ComplaintContext";
 
 const categories = [
   "Water Supply",
@@ -15,9 +17,12 @@ const inputClass =
   "w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500";
 
 export default function FileComplaint() {
+  const { user } = useAuth();
+  const { complaints, addComplaint, findSimilar, supportComplaint } = useComplaints();
   const [step, setStep] = useState(1);
   const [error, setError] = useState("");
   const [submittedId, setSubmittedId] = useState(null);
+  const [supported, setSupported] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
   const [form, setForm] = useState({
     title: "",
@@ -73,10 +78,47 @@ export default function FileComplaint() {
   };
 
   const submit = () => {
-    const id = "RI-" + Math.floor(1000 + Math.random() * 9000);
-    console.log("Complaint submitted:", { id, ...form });
-    setSubmittedId(id);
+    const created = addComplaint(form, user);
+    setSubmittedId(created.id);
   };
+
+  const handleMeToo = (id) => {
+    const result = supportComplaint(id, user);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setError("");
+    setSupported({ id, reports: result.reports, priority: result.priority });
+  };
+
+  // Runs only on the review step
+  const similar = step === 3 ? findSimilar(form) : [];
+  const openInCategory =
+    step === 3
+      ? complaints.filter((c) => c.stage < 4 && c.category === form.category).length
+      : 0;
+
+  // "Me too" success screen
+  if (supported) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16 text-center">
+        <div className="bg-white rounded-xl shadow-sm p-8">
+          <div className="text-5xl">🤝</div>
+          <h1 className="mt-4 text-2xl font-bold text-slate-800">Thanks for adding your voice</h1>
+          <p className="mt-2 text-slate-600">
+            {supported.id} now has {supported.reports} reports and {supported.priority} priority.
+          </p>
+          <Link
+            to={`/track?id=${supported.id}`}
+            className="inline-block mt-6 bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700"
+          >
+            Track {supported.id}
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (submittedId) {
     return (
@@ -182,16 +224,60 @@ export default function FileComplaint() {
         )}
 
         {step === 3 && (
-          <div className="space-y-3 text-slate-700">
-            <h2 className="text-lg font-semibold text-slate-800">Review your complaint</h2>
-            <p><span className="font-medium">Title:</span> {form.title}</p>
-            <p><span className="font-medium">Category:</span> {form.category}</p>
-            <p><span className="font-medium">Description:</span> {form.description}</p>
-            <p><span className="font-medium">Location:</span> {form.location}</p>
-            <p><span className="font-medium">Anonymous:</span> {form.anonymous ? "Yes" : "No"}</p>
-            {photoPreview && (
-              <img src={photoPreview} alt="Attached" className="h-40 rounded-lg object-cover" />
+          <div className="space-y-4">
+            {/* Duplicate check result */}
+            {similar.length > 0 ? (
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                <p className="font-semibold text-slate-800">Is it one of these?</p>
+                <p className="text-sm text-slate-600">
+                  Similar issues are already reported nearby. Support one instead of filing a duplicate,
+                  so officers see how many people are affected.
+                </p>
+                <div className="mt-3 space-y-3">
+                  {similar.map((c) => (
+                    <div key={c.id} className="bg-white rounded-lg border border-slate-200 p-3">
+                      <p className="text-xs text-slate-500">{c.id}</p>
+                      <p className="font-medium text-slate-800">{c.title}</p>
+                      <p className="text-sm text-slate-500">
+                        {c.location} · {c.reports} report{c.reports > 1 ? "s" : ""}
+                      </p>
+                      <button
+                        onClick={() => handleMeToo(c.id)}
+                        className="mt-2 bg-amber-500 text-white px-4 py-1.5 rounded-lg text-sm hover:bg-amber-600"
+                      >
+                        Me too, same issue
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3 text-xs text-slate-500">
+                  Not the same problem? Just submit your complaint below.
+                </p>
+              </div>
+            ) : (
+              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm text-slate-600">
+                No similar open complaints found nearby. Checked {openInCategory} open complaint
+                {openInCategory === 1 ? "" : "s"} in "{form.category}".
+              </div>
             )}
+
+            {/* Temporary debug line: delete once everything works */}
+            <p className="text-xs text-red-500">
+              DEBUG: category="{form.category}" location="{form.location}" lat="{form.latitude}"
+              matches={similar.length} totalComplaints={complaints.length}
+            </p>
+
+            <div className="space-y-3 text-slate-700">
+              <h2 className="text-lg font-semibold text-slate-800">Review your complaint</h2>
+              <p><span className="font-medium">Title:</span> {form.title}</p>
+              <p><span className="font-medium">Category:</span> {form.category}</p>
+              <p><span className="font-medium">Description:</span> {form.description}</p>
+              <p><span className="font-medium">Location:</span> {form.location}</p>
+              <p><span className="font-medium">Anonymous:</span> {form.anonymous ? "Yes" : "No"}</p>
+              {photoPreview && (
+                <img src={photoPreview} alt="Attached" className="h-40 rounded-lg object-cover" />
+              )}
+            </div>
           </div>
         )}
 

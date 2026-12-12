@@ -18,11 +18,27 @@ export default function Navbar() {
         </Link>
 
         <div className="flex items-center gap-6 text-slate-700">
-          <Link to="/file" className="hover:text-blue-600">File Complaint</Link>
+          {(!user || user.role !== "admin") && (
+            <Link to="/file" className="hover:text-blue-600">File Complaint</Link>
+          )}
           <Link to="/track" className="hover:text-blue-600">Track</Link>
 
-                    {user && user.role === "admin" && (
-            <Link to="/analytics" className="hover:text-blue-600">Analytics</Link>
+          {user && user.role === "citizen" && (
+            <Link to="/my-complaints" className="hover:text-blue-600">My Complaints</Link>
+          )}
+
+          {user && user.role !== "citizen" && (
+            <>
+              <Link to="/dashboard" className="hover:text-blue-600">Dashboard</Link>
+              <Link to="/hotspots" className="hover:text-blue-600">Hotspots</Link>
+            </>
+          )}
+
+          {user && user.role === "admin" && (
+            <>
+              <Link to="/escalations" className="hover:text-blue-600">Escalations</Link>
+              <Link to="/analytics" className="hover:text-blue-600">Analytics</Link>
+            </>
           )}
 
           {user ? (

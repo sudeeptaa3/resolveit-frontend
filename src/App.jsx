@@ -8,6 +8,9 @@ import FileComplaint from "./pages/FileComplaint";
 import TrackComplaint from "./pages/TrackComplaint";
 import Dashboard from "./pages/Dashboard";
 import Analytics from "./pages/Analytics";
+import MyComplaints from "./pages/MyComplaints";
+import Hotspots from "./pages/Hotspots";
+import Escalations from "./pages/Escalations";
 
 export default function App() {
   return (
@@ -20,12 +23,20 @@ export default function App() {
         <Route
           path="/file"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute roles={["citizen", "officer"]}>
               <FileComplaint />
             </ProtectedRoute>
           }
         />
         <Route path="/track" element={<TrackComplaint />} />
+        <Route
+          path="/my-complaints"
+          element={
+            <ProtectedRoute roles={["citizen"]}>
+              <MyComplaints />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/dashboard"
           element={
@@ -35,10 +46,26 @@ export default function App() {
           }
         />
         <Route
+          path="/hotspots"
+          element={
+            <ProtectedRoute roles={["officer", "admin"]}>
+              <Hotspots />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/analytics"
           element={
             <ProtectedRoute roles={["admin"]}>
               <Analytics />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/escalations"
+          element={
+            <ProtectedRoute roles={["admin"]}>
+              <Escalations />
             </ProtectedRoute>
           }
         />
