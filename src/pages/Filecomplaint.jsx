@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import StepIndicator from "../components/StepIndicator";
 import { useAuth } from "../auth/AuthContext";
 import { useComplaints } from "../store/ComplaintContext";
+import { useLanguage } from "../i18n/LanguageContext";
 
 const categories = [
   "Water Supply",
@@ -14,14 +15,14 @@ const categories = [
 ];
 
 const inputClass =
-  "w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500";
+  "w-full border-[1.5px] border-slate-300 bg-slate-50 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-600";
 
 export default function FileComplaint() {
   const { user } = useAuth();
+  const { t, tv, tc } = useLanguage();
   const { complaints, addComplaint, findSimilar, supportComplaint } = useComplaints();
   const [searchParams] = useSearchParams();
 
-  // Pre-filled when the citizen arrives by scanning a QR code
   const qrLocation = searchParams.get("location") || "";
   const qrCategory = categories.includes(searchParams.get("category"))
     ? searchParams.get("category")
@@ -44,6 +45,7 @@ export default function FileComplaint() {
   });
 
   const update = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
+  const reportsLabel = (n) => t(n > 1 ? "reports_many" : "reports_one", { n });
 
   const handlePhoto = (e) => {
     const file = e.target.files[0];
@@ -54,7 +56,7 @@ export default function FileComplaint() {
 
   const useMyLocation = () => {
     if (!navigator.geolocation) {
-      setError("Your browser does not support location.");
+      setError(t("err_geo_unsupported"));
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -63,17 +65,17 @@ export default function FileComplaint() {
         update("longitude", pos.coords.longitude.toFixed(5));
         setError("");
       },
-      () => setError("Could not get your location. Please type it instead.")
+      () => setError(t("err_geo_fail"))
     );
   };
 
   const next = () => {
     if (step === 1 && (!form.title || !form.category || !form.description)) {
-      setError("Please fill in the title, category and description.");
+      setError(t("err_step1"));
       return;
     }
     if (step === 2 && !form.location.trim()) {
-      setError("Please enter the location of the problem.");
+      setError(t("err_step2"));
       return;
     }
     setError("");
@@ -93,7 +95,7 @@ export default function FileComplaint() {
   const handleMeToo = (id) => {
     const result = supportComplaint(id, user);
     if (!result.ok) {
-      setError(result.error);
+      setError(result.error === "Complaint not found." ? t("err_notfound") : t("err_already"));
       return;
     }
     setError("");
@@ -106,20 +108,25 @@ export default function FileComplaint() {
       ? complaints.filter((c) => c.stage < 4 && c.category === form.category).length
       : 0;
 
+  const cardClass = "bg-white rounded-2xl border border-slate-200 shadow-sm";
+  const primaryLink =
+    "inline-block mt-6 bg-blue-600 text-white px-7 py-3 rounded-full font-semibold hover:bg-blue-700 transition";
+
   if (supported) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center">
-        <div className="bg-white rounded-xl shadow-sm p-8">
-          <div className="text-5xl">🤝</div>
-          <h1 className="mt-4 text-2xl font-bold text-slate-800">Thanks for adding your voice</h1>
+        <div className={`${cardClass} p-8`}>
+          <div className="text-5xl text-amber-400" aria-hidden="true">✦</div>
+          <h1 className="mt-4 text-2xl font-bold text-blue-600">{t("thanks_title")}</h1>
           <p className="mt-2 text-slate-600">
-            {supported.id} now has {supported.reports} reports and {supported.priority} priority.
+            {t("thanks_text", {
+              id: supported.id,
+              n: supported.reports,
+              p: tv("prio_", supported.priority),
+            })}
           </p>
-          <Link
-            to={`/track?id=${supported.id}`}
-            className="inline-block mt-6 bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700"
-          >
-            Track {supported.id}
+          <Link to={`/track?id=${supported.id}`} className={primaryLink}>
+            {t("track_id", { id: supported.id })}
           </Link>
         </div>
       </div>
@@ -130,33 +137,28 @@ export default function FileComplaint() {
     const code = submitted.anonymous ? submitted.token : submitted.id;
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center">
-        <div className="bg-white rounded-xl shadow-sm p-8">
-          <div className="text-5xl">✅</div>
-          <h1 className="mt-4 text-2xl font-bold text-slate-800">Complaint submitted</h1>
+        <div className={`${cardClass} p-8`}>
+          <div className="text-5xl text-green-600" aria-hidden="true">✓</div>
+          <h1 className="mt-4 text-2xl font-bold text-blue-600">{t("sub_title")}</h1>
 
           {submitted.anonymous ? (
             <>
-              <p className="mt-2 text-slate-600">
-                Your complaint is anonymous. Use this secret tracking code to follow it:
+              <p className="mt-2 text-slate-600">{t("sub_anon_text")}</p>
+              <p className="mt-4 text-3xl font-bold text-green-600">{submitted.token}</p>
+              <p className="mt-3 text-sm text-red-700">{t("sub_anon_warn")}</p>
+              <p className="mt-1 text-xs text-slate-500">
+                {t("sub_ref")} {submitted.id}
               </p>
-              <p className="mt-4 text-3xl font-bold text-blue-600">{submitted.token}</p>
-              <p className="mt-3 text-sm text-red-600">
-                Write this down now. It is shown only once and cannot be recovered.
-              </p>
-              <p className="mt-1 text-xs text-slate-500">Reference ID: {submitted.id}</p>
             </>
           ) : (
             <>
-              <p className="mt-2 text-slate-600">Save your complaint ID to track progress:</p>
-              <p className="mt-4 text-3xl font-bold text-blue-600">{submitted.id}</p>
+              <p className="mt-2 text-slate-600">{t("sub_save")}</p>
+              <p className="mt-4 text-3xl font-bold text-green-600">{submitted.id}</p>
             </>
           )}
 
-          <Link
-            to={`/track?id=${code}`}
-            className="inline-block mt-6 bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700"
-          >
-            Track this complaint
+          <Link to={`/track?id=${code}`} className={primaryLink}>
+            {t("sub_track")}
           </Link>
         </div>
       </div>
@@ -165,45 +167,45 @@ export default function FileComplaint() {
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-10">
-      <h1 className="text-3xl font-bold text-slate-800 mb-2">File a Complaint</h1>
+      <h1 className="text-3xl font-bold text-blue-600 mb-2">{t("file_title")}</h1>
       {qrLocation && (
         <p className="mb-4 text-sm text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2">
-          📍 Location filled in from the QR code: {qrLocation}
+          {t("qr_filled")} {qrLocation}
         </p>
       )}
-      <div className="bg-white rounded-xl shadow-sm p-6">
+      <div className={`${cardClass} p-6`}>
         <StepIndicator current={step} />
 
         {step === 1 && (
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Title</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">{t("f_title")}</label>
               <input
                 className={inputClass}
-                placeholder="e.g. Streetlight not working"
+                placeholder={t("f_title_ph")}
                 value={form.title}
                 onChange={(e) => update("title", e.target.value)}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Category</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">{t("f_category")}</label>
               <select
                 className={inputClass}
                 value={form.category}
                 onChange={(e) => update("category", e.target.value)}
               >
-                <option value="">Select a category</option>
+                <option value="">{t("f_select_cat")}</option>
                 {categories.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>{tv("cat_", c)}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Description</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">{t("f_desc")}</label>
               <textarea
                 rows={4}
                 className={inputClass}
-                placeholder="Describe the problem in detail"
+                placeholder={t("f_desc_ph")}
                 value={form.description}
                 onChange={(e) => update("description", e.target.value)}
               />
@@ -214,31 +216,31 @@ export default function FileComplaint() {
         {step === 2 && (
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Location</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">{t("f_location")}</label>
               <input
                 className={inputClass}
-                placeholder="Street, area or landmark"
+                placeholder={t("f_location_ph")}
                 value={form.location}
                 onChange={(e) => update("location", e.target.value)}
               />
               <button
                 type="button"
                 onClick={useMyLocation}
-                className="mt-2 text-sm text-blue-600 hover:underline"
+                className="mt-2 text-sm font-medium text-blue-600 hover:underline"
               >
-                📍 Use my current location
+                {t("f_use_loc")}
               </button>
               {form.latitude && (
                 <p className="mt-1 text-xs text-slate-500">
-                  Detected: {form.latitude}, {form.longitude}
+                  {t("f_detected")} {form.latitude}, {form.longitude}
                 </p>
               )}
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Photo (optional)</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">{t("f_photo")}</label>
               <input type="file" accept="image/*" onChange={handlePhoto} className="text-sm" />
               {photoPreview && (
-                <img src={photoPreview} alt="Preview" className="mt-3 h-40 rounded-lg object-cover" />
+                <img src={photoPreview} alt="" className="mt-3 h-40 rounded-xl object-cover" />
               )}
             </div>
             <div>
@@ -248,14 +250,9 @@ export default function FileComplaint() {
                   checked={form.anonymous}
                   onChange={(e) => update("anonymous", e.target.checked)}
                 />
-                Submit anonymously
+                {t("f_anon")}
               </label>
-              {form.anonymous && (
-                <p className="mt-1 text-xs text-slate-500">
-                  Your name will not be linked to this complaint. You will get a secret code to
-                  follow its progress.
-                </p>
-              )}
+              {form.anonymous && <p className="mt-1 text-xs text-slate-500">{t("f_anon_note")}</p>}
             </div>
           </div>
         )}
@@ -263,71 +260,77 @@ export default function FileComplaint() {
         {step === 3 && (
           <div className="space-y-4">
             {similar.length > 0 ? (
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
-                <p className="font-semibold text-slate-800">Is it one of these?</p>
-                <p className="text-sm text-slate-600">
-                  Similar issues are already reported nearby. Support one instead of filing a duplicate,
-                  so officers see how many people are affected.
-                </p>
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                <p className="font-semibold text-slate-800">{t("mt_title")}</p>
+                <p className="text-sm text-slate-600">{t("mt_desc")}</p>
                 <div className="mt-3 space-y-3">
                   {similar.map((c) => (
-                    <div key={c.id} className="bg-white rounded-lg border border-slate-200 p-3">
+                    <div key={c.id} className="bg-white rounded-xl border border-slate-200 p-3">
                       <p className="text-xs text-slate-500">{c.id}</p>
-                      <p className="font-medium text-slate-800">{c.title}</p>
+                      <p className="font-medium text-slate-800">{tc(c.title)}</p>
                       <p className="text-sm text-slate-500">
-                        {c.location} · {c.reports} report{c.reports > 1 ? "s" : ""}
+                        {tc(c.location)} · {reportsLabel(c.reports)}
                       </p>
                       <button
                         onClick={() => handleMeToo(c.id)}
-                        className="mt-2 bg-amber-500 text-white px-4 py-1.5 rounded-lg text-sm hover:bg-amber-600"
+                        className="mt-2 bg-amber-500 text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-amber-600 min-h-10"
                       >
-                        Me too, same issue
+                        {t("mt_btn")}
                       </button>
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 text-xs text-slate-500">
-                  Not the same problem? Just submit your complaint below.
-                </p>
+                <p className="mt-3 text-xs text-slate-600">{t("mt_notsame")}</p>
               </div>
             ) : (
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm text-slate-600">
-                No similar open complaints found nearby. Checked {openInCategory} open complaint
-                {openInCategory === 1 ? "" : "s"} in "{form.category}".
+              <div className="bg-slate-100 border border-slate-200 rounded-xl p-3 text-sm text-slate-600">
+                {t("mt_none", { n: openInCategory, cat: tv("cat_", form.category) })}
               </div>
             )}
 
             <div className="space-y-3 text-slate-700">
-              <h2 className="text-lg font-semibold text-slate-800">Review your complaint</h2>
-              <p><span className="font-medium">Title:</span> {form.title}</p>
-              <p><span className="font-medium">Category:</span> {form.category}</p>
-              <p><span className="font-medium">Description:</span> {form.description}</p>
-              <p><span className="font-medium">Location:</span> {form.location}</p>
-              <p><span className="font-medium">Anonymous:</span> {form.anonymous ? "Yes" : "No"}</p>
+              <h2 className="text-lg font-bold text-slate-800">{t("f_review")}</h2>
+              <p><span className="font-semibold">{t("f_title")}:</span> {form.title}</p>
+              <p><span className="font-semibold">{t("f_category")}:</span> {tv("cat_", form.category)}</p>
+              <p><span className="font-semibold">{t("f_desc")}:</span> {form.description}</p>
+              <p><span className="font-semibold">{t("f_location")}:</span> {form.location}</p>
+              <p>
+                <span className="font-semibold">{t("f_anon_label")}:</span>{" "}
+                {form.anonymous ? t("yes") : t("no")}
+              </p>
               {photoPreview && (
-                <img src={photoPreview} alt="Attached" className="h-40 rounded-lg object-cover" />
+                <img src={photoPreview} alt="" className="h-40 rounded-xl object-cover" />
               )}
             </div>
           </div>
         )}
 
-        {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+        {error && <p className="mt-4 text-sm text-red-700">{error}</p>}
 
         <div className="mt-8 flex justify-between">
           {step > 1 ? (
-            <button onClick={back} className="px-5 py-2 rounded-lg border border-slate-300 hover:bg-slate-50">
-              Back
+            <button
+              onClick={back}
+              className="px-6 py-2.5 rounded-full border border-slate-300 hover:bg-slate-100 transition min-h-11"
+            >
+              {t("btn_back")}
             </button>
           ) : (
             <span />
           )}
           {step < 3 ? (
-            <button onClick={next} className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700">
-              Next
+            <button
+              onClick={next}
+              className="bg-blue-600 text-white px-7 py-2.5 rounded-full font-semibold hover:bg-blue-700 transition min-h-11"
+            >
+              {t("btn_next")}
             </button>
           ) : (
-            <button onClick={submit} className="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700">
-              Submit Complaint
+            <button
+              onClick={submit}
+              className="bg-green-600 text-white px-7 py-2.5 rounded-full font-semibold hover:bg-green-700 transition min-h-11"
+            >
+              {t("btn_submit")}
             </button>
           )}
         </div>

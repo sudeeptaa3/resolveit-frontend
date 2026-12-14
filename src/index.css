@@ -1,1 +1,68 @@
-@import "tailwindcss"
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Noto+Serif+Tamil:wght@600;700&family=Playfair+Display:wght@600;700&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Noto Sans Tamil", system-ui, sans-serif;
+
+  /* "blue" is now kumkum maroon (main color) */
+  --color-blue-50: #fbeff2;
+  --color-blue-100: #f4dce3;
+  --color-blue-200: #e6b8c6;
+  --color-blue-500: #a33a5c;
+  --color-blue-600: #7a1f3d;
+  --color-blue-700: #5e1830;
+
+  /* "green" is now neem green (action buttons, success) */
+  --color-green-50: #edf5f1;
+  --color-green-100: #d5e9e0;
+  --color-green-200: #afd3c4;
+  --color-green-500: #2e7d65;
+  --color-green-600: #1f5c4a;
+  --color-green-700: #174536;
+
+  /* "amber" is turmeric */
+  --color-amber-50: #fff8e6;
+  --color-amber-200: #f4d98a;
+  --color-amber-400: #e0a526;
+  --color-amber-500: #a96b00;
+  --color-amber-600: #8c5800;
+
+  /* "slate" is warm sandal and cream */
+  --color-slate-50: #fbf6ec;
+  --color-slate-100: #f3eada;
+  --color-slate-200: #eadbc3;
+  --color-slate-300: #cdb89b;
+  --color-slate-400: #7d6858;
+  --color-slate-500: #6b5648;
+  --color-slate-600: #5a4638;
+  --color-slate-700: #3f2e24;
+  --color-slate-800: #2a1a14;
+  --color-slate-900: #2a1a14;
+}
+
+body {
+  color: #2a1a14;
+  background: #fbf6ec;
+}
+
+h1,
+h2 {
+  font-family: "Playfair Display", "Noto Serif Tamil", serif;
+}
+
+/* gold and maroon border, like a kasavu saree */
+.kasavu {
+  height: 12px;
+  background: repeating-linear-gradient(
+    90deg,
+    #e0a526 0 18px,
+    #7a1f3d 18px 24px,
+    #e0a526 24px 42px,
+    #fbf6ec 42px 46px
+  );
+}
+
+.dots {
+  background-image: radial-gradient(#c98a0b33 1.5px, transparent 1.5px);
+  background-size: 26px 26px;
+}

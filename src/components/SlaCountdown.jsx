@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { useLanguage } from "../i18n/LanguageContext";
 
 export default function SlaCountdown({ dueAt, stopped }) {
+  const { t } = useLanguage();
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -10,7 +12,7 @@ export default function SlaCountdown({ dueAt, stopped }) {
   }, [stopped]);
 
   if (stopped) {
-    return <span className="text-sm text-slate-500">SLA timer stopped</span>;
+    return <span className="text-sm text-slate-600">{t("sla_stopped")}</span>;
   }
 
   const diff = new Date(dueAt).getTime() - now;
@@ -23,10 +25,9 @@ export default function SlaCountdown({ dueAt, stopped }) {
   return (
     <span
       className={`inline-block px-3 py-1 rounded-full text-sm font-medium
-      ${overdue ? "bg-red-100 text-red-700" : "bg-blue-50 text-blue-700"}`}
+      ${overdue ? "bg-red-100 text-red-700" : "bg-amber-50 text-amber-600 border border-amber-200"}`}
     >
-      {overdue ? "Overdue by " : "Due in "}
-      {h}h {m}m {s}s
+      {overdue ? t("sla_over") : t("sla_due")} {h}{t("u_h")} {m}{t("u_m")} {s}{t("u_s")}
     </span>
   );
 }

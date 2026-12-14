@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { useLanguage } from "../i18n/LanguageContext";
 
 const inputClass =
-  "w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500";
+  "w-full border border-slate-300 rounded-xl px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500";
 
 export default function Login() {
   const { login } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from;
@@ -18,7 +20,7 @@ export default function Login() {
     e.preventDefault();
     const result = login(email, password);
     if (!result.ok) {
-      setError(result.error);
+      setError("wrongCreds");
       return;
     }
     if (from) {
@@ -30,13 +32,13 @@ export default function Login() {
 
   return (
     <div className="max-w-md mx-auto px-4 py-12">
-      <div className="bg-white rounded-xl shadow-sm p-6">
-        <h1 className="text-2xl font-bold text-slate-800">Welcome back</h1>
-        <p className="text-sm text-slate-500 mt-1">Log in to file and track complaints.</p>
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-8">
+        <h1 className="text-2xl font-bold text-slate-900">{t("welcome")}</h1>
+        <p className="text-sm text-slate-500 mt-1">{t("loginSub")}</p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{t("email")}</label>
             <input
               type="email"
               required
@@ -46,7 +48,7 @@ export default function Login() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{t("password")}</label>
             <input
               type="password"
               required
@@ -56,22 +58,22 @@ export default function Login() {
             />
           </div>
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-red-600">{t(error)}</p>}
 
-          <button className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700">
-            Log in
+          <button className="w-full bg-blue-600 text-white py-2.5 rounded-xl font-medium hover:bg-blue-700 transition">
+            {t("loginBtn")}
           </button>
         </form>
 
         <p className="mt-4 text-sm text-slate-600 text-center">
-          New here?{" "}
-          <Link to="/register" className="text-blue-600 hover:underline">
-            Create an account
+          {t("newHere")}{" "}
+          <Link to="/register" className="text-blue-600 font-medium hover:underline">
+            {t("createAccount")}
           </Link>
         </p>
 
-        <div className="mt-6 bg-slate-50 rounded-lg p-3 text-xs text-slate-600">
-          <p className="font-medium text-slate-700">Demo accounts (password: 1234)</p>
+        <div className="mt-6 bg-slate-50 rounded-xl p-3 text-xs text-slate-600">
+          <p className="font-medium text-slate-700">{t("demoTitle")}</p>
           <p>citizen@demo.com</p>
           <p>officer@demo.com (Electricity), meena@demo.com (Sanitation)</p>
           <p>water@demo.com (Water), roads@demo.com (Roads)</p>

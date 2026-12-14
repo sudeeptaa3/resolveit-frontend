@@ -16,17 +16,25 @@ import {
 import { STAGES } from "../data/mockComplaints";
 import { departmentStats, weeklyTrend } from "../data/analyticsData";
 import { useComplaints } from "../store/ComplaintContext";
+import { useLanguage } from "../i18n/LanguageContext";
 
-const COLORS = ["#94a3b8", "#a855f7", "#3b82f6", "#f97316", "#22c55e"];
+// slate, purple, maroon, turmeric, neem green
+const COLORS = ["#a8957f", "#8b5cf6", "#7a1f3d", "#e0a526", "#1f5c4a"];
 
 const scoreColor = (s) =>
-  s >= 75 ? "bg-green-100 text-green-700" : s >= 55 ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-700";
+  s >= 75
+    ? "bg-green-100 text-green-700"
+    : s >= 55
+    ? "bg-amber-50 text-amber-600 border border-amber-200"
+    : "bg-red-100 text-red-700";
 
 export default function Analytics() {
   const { complaints } = useComplaints();
+  const { t, tv } = useLanguage();
 
-  const statusData = STAGES.map((name, i) => ({
-    name,
+  const statusData = STAGES.map((_, i) => ({
+    idx: i,
+    name: t("stage_" + i),
     value: complaints.filter((c) => c.stage === i).length,
   })).filter((d) => d.value > 0);
 
@@ -34,7 +42,12 @@ export default function Analytics() {
   complaints.forEach((c) => {
     categoryCounts[c.category] = (categoryCounts[c.category] || 0) + 1;
   });
-  const categoryData = Object.entries(categoryCounts).map(([name, count]) => ({ name, count }));
+  const categoryData = Object.entries(categoryCounts).map(([name, count]) => ({
+    name: tv("cat_", name),
+    count,
+  }));
+
+  const trendData = weeklyTrend.map((d) => ({ ...d, day: t("day_" + d.day) }));
 
   const overdueCount = complaints.filter(
     (c) => c.stage < 3 && new Date(c.dueAt).getTime() < Date.now()
@@ -52,54 +65,58 @@ export default function Analytics() {
     })
     .sort((a, b) => b.score - a.score);
 
+  const hours = (n) => `${n}${t("u_h")}`;
+
   const totals = [
-    { label: "Total complaints", value: complaints.length, color: "text-slate-800" },
-    { label: "Overdue now", value: overdueCount, color: "text-red-600" },
+    { label: t("an_total"), value: complaints.length, color: "text-slate-800" },
+    { label: t("an_overdue"), value: overdueCount, color: "text-red-700" },
     {
-      label: "Avg resolution",
-      value: Math.round(departmentStats.reduce((a, d) => a + d.avgHours, 0) / departmentStats.length) + "h",
+      label: t("an_avgres"),
+      value: hours(Math.round(departmentStats.reduce((a, d) => a + d.avgHours, 0) / departmentStats.length)),
       color: "text-blue-600",
     },
     {
-      label: "Avg satisfaction",
+      label: t("an_avgsat"),
       value: (departmentStats.reduce((a, d) => a + d.satisfaction, 0) / departmentStats.length).toFixed(1) + " / 5",
       color: "text-green-600",
     },
   ];
 
+  const card = "bg-white rounded-2xl border border-slate-200 shadow-sm";
+
   return (
     <div className="max-w-6xl mx-auto px-4 py-10">
-      <h1 className="text-3xl font-bold text-slate-800">Analytics</h1>
-      <p className="mt-1 text-slate-600">How departments are performing.</p>
+      <h1 className="text-3xl font-bold text-blue-600">{t("an_title")}</h1>
+      <p className="mt-1 text-slate-600">{t("an_sub")}</p>
 
       <div className="mt-6 grid gap-4 grid-cols-2 md:grid-cols-4">
-        {totals.map((t) => (
-          <div key={t.label} className="bg-white rounded-xl shadow-sm p-4">
-            <p className="text-sm text-slate-500">{t.label}</p>
-            <p className={`text-3xl font-bold ${t.color}`}>{t.value}</p>
+        {totals.map((x) => (
+          <div key={x.label} className={`${card} p-4`}>
+            <p className="text-sm text-slate-500">{x.label}</p>
+            <p className={`text-3xl font-bold ${x.color}`}>{x.value}</p>
           </div>
         ))}
       </div>
 
-      <h2 className="mt-10 text-xl font-semibold text-slate-800">Department scorecards</h2>
+      <h2 className="mt-10 text-xl font-bold text-slate-800">{t("an_scorecards")}</h2>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         {ranked.map((d, i) => (
-          <div key={d.name} className="bg-white rounded-xl shadow-sm p-5">
+          <div key={d.name} className={`${card} p-5`}>
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-slate-800">
-                #{i + 1} {d.name}
+              <h3 className="font-bold text-slate-800">
+                #{i + 1} {tv("dept_", `${d.name} Department`)}
               </h3>
               <span className={`px-3 py-1 rounded-full text-sm font-medium ${scoreColor(d.score)}`}>
-                Score {d.score}
+                {t("an_score", { s: d.score })}
               </span>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 text-sm text-slate-600">
-              <p>Avg resolution: <span className="font-medium">{d.avgHours}h</span></p>
-              <p>Reopen rate: <span className="font-medium">{d.reopenRate}%</span></p>
-              <p>Satisfaction: <span className="font-medium">{d.satisfaction} / 5</span></p>
-              <p>Resolved: <span className="font-medium">{d.resolved} of {d.total}</span></p>
+              <p>{t("an_res")} <span className="font-semibold">{hours(d.avgHours)}</span></p>
+              <p>{t("an_reopen")} <span className="font-semibold">{d.reopenRate}%</span></p>
+              <p>{t("an_sat")} <span className="font-semibold">{d.satisfaction} / 5</span></p>
+              <p>{t("an_resolved")} <span className="font-semibold">{t("an_of", { a: d.resolved, b: d.total })}</span></p>
               <p className="col-span-2">
-                Open right now: <span className="font-medium text-blue-600">{d.openNow}</span>
+                {t("an_open")} <span className="font-semibold text-blue-600">{d.openNow}</span>
               </p>
             </div>
           </div>
@@ -107,14 +124,14 @@ export default function Analytics() {
       </div>
 
       <div className="mt-10 grid gap-6 md:grid-cols-2">
-        <div className="bg-white rounded-xl shadow-sm p-5">
-          <h3 className="font-semibold text-slate-800 mb-2">Complaints by status</h3>
+        <div className={`${card} p-5`}>
+          <h3 className="font-bold text-slate-800 mb-2">{t("an_chart_status")}</h3>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie data={statusData} dataKey="value" nameKey="name" outerRadius={80} label>
                   {statusData.map((d) => (
-                    <Cell key={d.name} fill={COLORS[STAGES.indexOf(d.name)]} />
+                    <Cell key={d.idx} fill={COLORS[d.idx]} />
                   ))}
                 </Pie>
                 <Tooltip />
@@ -124,8 +141,8 @@ export default function Analytics() {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl shadow-sm p-5">
-          <h3 className="font-semibold text-slate-800 mb-2">Complaints by category</h3>
+        <div className={`${card} p-5`}>
+          <h3 className="font-bold text-slate-800 mb-2">{t("an_chart_cat")}</h3>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={categoryData}>
@@ -133,25 +150,25 @@ export default function Analytics() {
                 <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" fill="#7a1f3d" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
       </div>
 
-      <div className="mt-6 bg-white rounded-xl shadow-sm p-5">
-        <h3 className="font-semibold text-slate-800 mb-2">This week: filed vs resolved (sample data)</h3>
+      <div className={`mt-6 ${card} p-5`}>
+        <h3 className="font-bold text-slate-800 mb-2">{t("an_chart_week")}</h3>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={weeklyTrend}>
+            <LineChart data={trendData}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="day" />
               <YAxis />
               <Tooltip />
               <Legend />
-              <Line type="monotone" dataKey="filed" stroke="#f97316" strokeWidth={2} />
-              <Line type="monotone" dataKey="resolved" stroke="#22c55e" strokeWidth={2} />
+              <Line type="monotone" dataKey="filed" name={t("an_filed")} stroke="#e0a526" strokeWidth={2} />
+              <Line type="monotone" dataKey="resolved" name={t("an_resolved_line")} stroke="#1f5c4a" strokeWidth={2} />
             </LineChart>
           </ResponsiveContainer>
         </div>
